@@ -26,3 +26,4 @@ Planned features, macOS polish, and cross-platform compatibility milestones for 
 - [ ] **2.5D Walking Gait:** Add a procedural side/3-quarter walking animation (leg stride, body bob, and tail balance) in `CatRenderer` + `CatPhysics` while smoothly moving the overlay window across the screen or between monitors.
 - [ ] **Workspace / Space-Switch Walking:** Subscribe to workspace change events (`NSWorkspace.activeSpaceDidChangeNotification` on macOS, Virtual Desktop / EWMH / Wayland events on Windows & Linux) so Cookie walks into the newly active desktop/workspace instead of appearing statically.
 
+- [ ] **.kurocat Skin Importer:** Load community `.kurocat` v1 JSON skins via drag-and-drop or `Import Skin...`.
