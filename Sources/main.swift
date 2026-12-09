@@ -31,6 +31,16 @@ if CommandLine.arguments.contains("--render-preview") {
         ("look_right", .black, { p in
             p.headYaw = 0.85; p.headPitch = 0.35; p.eyeLookX = 0.6; p.musicLevel = 1.0
         }),
+        ("look_down", .black, { p in
+            p.headYaw = 0.0; p.headPitch = 1.0; p.eyeLookY = 0.9; p.musicLevel = 1.0
+        }),
+        ("speaker", .black, { p in
+            p.headYaw = -0.25; p.headPitch = 0.05; p.eyeLookX = -0.2; p.musicLevel = 1.0; p.musicBeatPhase = 1.6
+            p.particles = [
+                FloatingParticle(kind: .noteDouble, x: 72, y: 175, vx: 0, vy: 0, age: 0.35, lifetime: 1.6, scale: 1.1, phase: 0, color: CGColor(red: 0.4, green: 0.85, blue: 1.0, alpha: 1.0)),
+                FloatingParticle(kind: .noteSingle, x: 88, y: 158, vx: 0, vy: 0, age: 0.5, lifetime: 1.6, scale: 1.0, phase: 0, color: CGColor(red: 1.0, green: 0.52, blue: 0.76, alpha: 1.0)),
+            ]
+        }),
         ("yawning", .black, { p in
             p.yawnLevel = 1.0
             p.headPitch = -0.25
@@ -81,7 +91,14 @@ if CommandLine.arguments.contains("--render-preview") {
         ctx.setFillColor(CGColor(red: 0.14, green: 0.15, blue: 0.18, alpha: 1.0))
         ctx.fill(CGRect(origin: .zero, size: CatRenderer.logicalSize))
 
-        renderer.draw(in: ctx, skin: skin, physics: physics, eyeTheme: skinId == .orangeWhite ? .amber : .chartreuse, showBorder: true)
+        renderer.draw(
+            in: ctx,
+            skin: skin,
+            physics: physics,
+            eyeTheme: skinId == .orangeWhite ? .amber : .chartreuse,
+            showBorder: true,
+            musicDevice: name == "speaker" ? .speaker : .headphones
+        )
         NSGraphicsContext.restoreGraphicsState()
 
         if let png = rep.representation(using: .png, properties: [:]) {

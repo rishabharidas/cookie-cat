@@ -18,6 +18,18 @@ enum MusicMode: String, CaseIterable {
     }
 }
 
+enum MusicDeviceStyle: String, CaseIterable {
+    case headphones = "headphones"
+    case speaker = "speaker"
+
+    var displayName: String {
+        switch self {
+        case .headphones: return "Wireless Headphones"
+        case .speaker: return "Bluetooth Speaker"
+        }
+    }
+}
+
 /// Detects active system audio output using CoreAudio's public
 /// `kAudioDevicePropertyDeviceIsRunningSomewhere` property on the default output device.
 /// Works across Spotify, Apple Music, browsers (YouTube, SoundCloud), VLC, etc.

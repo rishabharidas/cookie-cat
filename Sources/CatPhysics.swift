@@ -99,7 +99,8 @@ final class CatPhysics {
         lastCursorMoveTime = ProcessInfo.processInfo.systemUptime
 
         if particles.count < 24 {
-            let isHeart = Bool.random()
+            let activeHearts = particles.filter { $0.kind == .heart }.count
+            let isHeart = activeHearts < 2 && Int.random(in: 0..<3) == 0
             particles.append(FloatingParticle(
                 kind: isHeart ? .heart : .sparkle,
                 x: point.x + CGFloat.random(in: -14...14),
@@ -122,6 +123,7 @@ final class CatPhysics {
         catWindowFrame: NSRect,
         cursorGlobalPos: NSPoint,
         isListeningMusic: Bool,
+        musicDevice: MusicDeviceStyle = .headphones,
         audioEnergy: CGFloat = 0,
         beatPulse: CGFloat = 0,
         beatRate: CGFloat = 6.2
@@ -325,10 +327,10 @@ final class CatPhysics {
         earTwitchRight = max(0, earTwitchRight - dt * 5.0)
 
         // 6. Spawn & update floating particles
-        updateParticles(dt: dt, isListeningMusic: isListeningMusic)
+        updateParticles(dt: dt, isListeningMusic: isListeningMusic, musicDevice: musicDevice)
     }
 
-    private func updateParticles(dt: CGFloat, isListeningMusic: Bool) {
+    private func updateParticles(dt: CGFloat, isListeningMusic: Bool, musicDevice: MusicDeviceStyle) {
         // Music notes when listening
         if isListeningMusic && musicLevel > 0.35 {
             noteSpawnTimer -= dt
@@ -342,11 +344,23 @@ final class CatPhysics {
                     CGColor(red: 0.65, green: 0.95, blue: 0.58, alpha: 1.0),
                     CGColor(red: 1.00, green: 0.84, blue: 0.38, alpha: 1.0),
                 ]
+                let spawnX: CGFloat
+                let spawnY: CGFloat
+                let spawnVx: CGFloat
+                if musicDevice == .speaker {
+                    spawnX = 80.0 + CGFloat.random(in: -14...14)
+                    spawnY = 196.0 + CGFloat.random(in: -6...4)
+                    spawnVx = CGFloat.random(in: -12...10)
+                } else {
+                    spawnX = 150 + side * CGFloat.random(in: 48...64)
+                    spawnY = 96 + CGFloat.random(in: -10...10)
+                    spawnVx = side * CGFloat.random(in: 8...18)
+                }
                 particles.append(FloatingParticle(
                     kind: isDouble ? .noteDouble : .noteSingle,
-                    x: 150 + side * CGFloat.random(in: 48...64),
-                    y: 96 + CGFloat.random(in: -10...10),
-                    vx: side * CGFloat.random(in: 8...18),
+                    x: spawnX,
+                    y: spawnY,
+                    vx: spawnVx,
                     vy: CGFloat.random(in: -34 ... -22),
                     age: 0,
                     lifetime: 1.65,
@@ -361,8 +375,9 @@ final class CatPhysics {
         if pettingLevel > 0.55 {
             petSparkleTimer -= dt
             if petSparkleTimer <= 0 {
-                petSparkleTimer = 0.24
-                let isHeart = Bool.random()
+                petSparkleTimer = 0.38
+                let activeHearts = particles.filter { $0.kind == .heart }.count
+                let isHeart = activeHearts < 2 && Int.random(in: 0..<4) == 0
                 particles.append(FloatingParticle(
                     kind: isHeart ? .heart : .sparkle,
                     x: 150 + CGFloat.random(in: -35...35),
