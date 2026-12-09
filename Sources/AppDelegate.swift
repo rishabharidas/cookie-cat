@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         static let highFPS = "cookie.highFPS"
         static let scale = "cookie.scale"
         static let musicMode = "cookie.musicMode"
+        static let musicDevice = "cookie.musicDevice"
         static let beatSync = "cookie.beatSync"
         static let clickThrough = "cookie.clickThrough"
         static let posX = "cookie.posX"
@@ -95,6 +96,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private var currentMusicDevice: MusicDeviceStyle {
+        get {
+            let raw = UserDefaults.standard.string(forKey: PrefKey.musicDevice) ?? MusicDeviceStyle.headphones.rawValue
+            return MusicDeviceStyle(rawValue: raw) ?? .headphones
+        }
+        set {
+            UserDefaults.standard.set(newValue.rawValue, forKey: PrefKey.musicDevice)
+        }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
 
@@ -133,6 +144,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             },
             scaleProvider: { [weak self] in
                 self?.currentScale ?? 1.0
+            },
+            musicDeviceProvider: { [weak self] in
+                self?.currentMusicDevice ?? .headphones
             },
             onPositionChanged: { origin in
                 UserDefaults.standard.set(true, forKey: PrefKey.hasPos)
@@ -363,6 +377,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item.state = (musicMonitor.mode == mode) ? .on : .off
             musicSubmenu.addItem(item)
         }
+        musicSubmenu.addItem(.separator())
+        for style in MusicDeviceStyle.allCases {
+            let styleItem = NSMenuItem(title: style.displayName, action: #selector(selectMusicDevice(_:)), keyEquivalent: "")
+            styleItem.target = self
+            styleItem.representedObject = style.rawValue
+            styleItem.state = (currentMusicDevice == style) ? .on : .off
+            musicSubmenu.addItem(styleItem)
+        }
         if #available(macOS 14.2, *) {
             musicSubmenu.addItem(.separator())
             let beatItem = NSMenuItem(
@@ -489,6 +511,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         refreshMenusAndIcon()
     }
 
+    @objc private func selectMusicDevice(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let style = MusicDeviceStyle(rawValue: raw) else { return }
+        currentMusicDevice = style
+        refreshMenusAndIcon()
+    }
+
     @objc private func toggleBeatSync() {
         beatSyncEnabled = !beatSyncEnabled
         refreshMenusAndIcon()
@@ -596,6 +625,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             catWindowFrame: winFrame,
             cursorGlobalPos: cursor,
             isListeningMusic: listening,
+            musicDevice: currentMusicDevice,
             audioEnergy: musicMonitor.beatEnergy,
             beatPulse: musicMonitor.beatPulse,
             beatRate: musicMonitor.beatRateRadPerSec

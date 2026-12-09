@@ -13,6 +13,7 @@ final class OverlayWindow: NSPanel {
         eyeProvider: @escaping () -> EyeColorTheme,
         borderProvider: @escaping () -> Bool,
         scaleProvider: @escaping () -> CGFloat,
+        musicDeviceProvider: @escaping () -> MusicDeviceStyle = { .headphones },
         onPositionChanged: @escaping (NSPoint) -> Void,
         contextMenuProvider: @escaping () -> NSMenu
     ) {
@@ -24,6 +25,7 @@ final class OverlayWindow: NSPanel {
             eyeProvider: eyeProvider,
             borderProvider: borderProvider,
             scaleProvider: scaleProvider,
+            musicDeviceProvider: musicDeviceProvider,
             onPositionChanged: onPositionChanged,
             contextMenuProvider: contextMenuProvider
         )
@@ -58,6 +60,7 @@ final class CatView: NSView {
     private let eyeProvider: () -> EyeColorTheme
     private let borderProvider: () -> Bool
     private let scaleProvider: () -> CGFloat
+    private let musicDeviceProvider: () -> MusicDeviceStyle
     private let onPositionChanged: (NSPoint) -> Void
     private let contextMenuProvider: () -> NSMenu
 
@@ -77,6 +80,7 @@ final class CatView: NSView {
         eyeProvider: @escaping () -> EyeColorTheme,
         borderProvider: @escaping () -> Bool,
         scaleProvider: @escaping () -> CGFloat,
+        musicDeviceProvider: @escaping () -> MusicDeviceStyle = { .headphones },
         onPositionChanged: @escaping (NSPoint) -> Void,
         contextMenuProvider: @escaping () -> NSMenu
     ) {
@@ -86,6 +90,7 @@ final class CatView: NSView {
         self.eyeProvider = eyeProvider
         self.borderProvider = borderProvider
         self.scaleProvider = scaleProvider
+        self.musicDeviceProvider = musicDeviceProvider
         self.onPositionChanged = onPositionChanged
         self.contextMenuProvider = contextMenuProvider
         super.init(frame: frame)
@@ -108,7 +113,8 @@ final class CatView: NSView {
             skin: skinProvider(),
             physics: physics,
             eyeTheme: eyeProvider(),
-            showBorder: borderProvider()
+            showBorder: borderProvider(),
+            musicDevice: musicDeviceProvider()
         )
         ctx.restoreGState()
     }

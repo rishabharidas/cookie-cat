@@ -93,7 +93,8 @@ final class CatRenderer {
         skin: SkinSpec,
         physics: CatPhysics,
         eyeTheme: EyeColorTheme = .chartreuse,
-        showBorder: Bool = true
+        showBorder: Bool = true,
+        musicDevice: MusicDeviceStyle = .headphones
     ) {
         ctx.saveGState()
 
@@ -130,6 +131,11 @@ final class CatRenderer {
             showBorder: showBorder
         )
 
+        // 3.5 Fitted Wireless Headphone Band (behind eyes/features so band never covers eyes)
+        if physics.musicLevel > 0.02 && musicDevice == .headphones {
+            drawWirelessHeadband(in: ctx, center: headCenter, physics: physics, skin: skin, eyeTheme: eyeTheme)
+        }
+
         // 4. 2.5D Turning Head Features: Luminous Eyes & Whiskers
         drawHeadFeatures(in: ctx, center: headCenter, physics: physics, skin: skin, eyeTheme: eyeTheme)
 
@@ -146,9 +152,14 @@ final class CatRenderer {
             drawTail(in: ctx, seatX: seatX, seatY: seatY, physics: physics, skin: skin, showBorder: showBorder)
         }
 
-        // 6. Fitted Wireless Headphones when listening to music
+        // 6. Audio device visual (Wireless Headphone earcups OR Bluetooth Speaker beside Cookie)
         if physics.musicLevel > 0.02 {
-            drawWirelessHeadphones(in: ctx, center: headCenter, physics: physics, skin: skin, eyeTheme: eyeTheme)
+            switch musicDevice {
+            case .headphones:
+                drawWirelessCups(in: ctx, center: headCenter, physics: physics, skin: skin, eyeTheme: eyeTheme)
+            case .speaker:
+                drawBluetoothSpeaker(in: ctx, seatX: seatX, seatY: seatY, physics: physics, eyeTheme: eyeTheme)
+            }
         }
 
         // 7. Idle limb actions (paw-licking / ear-scratching)
@@ -539,10 +550,10 @@ final class CatRenderer {
         drawEye3D(in: ctx, isLeft: false, yawRad: yawRad, pitchRad: pitchRad, physics: physics, skin: skin, eyeTheme: eyeTheme)
 
         // Delicate small nose & `ω` mouth on all skins (projected in 3D head space)
-        let nose = projectHead3D(x: 0, y: 8.2, z: 29.0, yawRad: yawRad, pitchRad: pitchRad).pt
-        let mouthL = projectHead3D(x: -4.2, y: 12.2, z: 28.4, yawRad: yawRad, pitchRad: pitchRad).pt
-        let mouthM = projectHead3D(x: 0, y: 11.2, z: 28.8, yawRad: yawRad, pitchRad: pitchRad).pt
-        let mouthR = projectHead3D(x: 4.2, y: 12.2, z: 28.4, yawRad: yawRad, pitchRad: pitchRad).pt
+        let nose = projectHead3D(x: 0, y: 8.6, z: 29.0, yawRad: yawRad, pitchRad: pitchRad).pt
+        let mouthL = projectHead3D(x: -4.2, y: 12.6, z: 28.4, yawRad: yawRad, pitchRad: pitchRad).pt
+        let mouthM = projectHead3D(x: 0, y: 11.6, z: 28.8, yawRad: yawRad, pitchRad: pitchRad).pt
+        let mouthR = projectHead3D(x: 4.2, y: 12.6, z: 28.4, yawRad: yawRad, pitchRad: pitchRad).pt
         ctx.saveGState()
         let nPath = CGMutablePath()
         nPath.move(to: CGPoint(x: nose.x - 2.3, y: nose.y - 1.1))
@@ -663,6 +674,8 @@ final class CatRenderer {
 
     private func drawWhiskers3D(in ctx: CGContext, yawRad: CGFloat, pitchRad: CGFloat, physics: CatPhysics, skin: SkinSpec) {
         let wiggle = sin(physics.breathPhase * 2.0) * (physics.pettingLevel * 1.2)
+        // Extra downward offset when looking down so whiskers never collide with the bottom of the eyes
+        let downClearance = max(0.0, physics.headPitch) * 2.4
         ctx.saveGState()
         ctx.setStrokeColor(skin.palette.whisker)
         ctx.setLineWidth(1.0)
@@ -670,13 +683,13 @@ final class CatRenderer {
 
         for sign in [-1.0, 1.0] as [CGFloat] {
             let rows: [(CGFloat, CGFloat, CGFloat)] = [
-                (10.5, 36.5, 8.8 + wiggle),
-                (14.2, 37.8, 14.2 + wiggle * 0.5),
-                (18.0, 35.5, 19.6 - wiggle * 0.4),
+                (12.2 + downClearance, 37.5, 10.6 + downClearance + wiggle),
+                (15.6 + downClearance, 38.8, 15.6 + downClearance + wiggle * 0.5),
+                (19.0 + downClearance, 36.5, 20.6 + downClearance - wiggle * 0.4),
             ]
             for (y0, xEnd, yEnd) in rows {
-                let p0 = projectHead3D(x: sign * 24.0, y: y0, z: 23.0, yawRad: yawRad, pitchRad: pitchRad).pt
-                let p2 = projectHead3D(x: sign * xEnd, y: yEnd, z: 14.0, yawRad: yawRad, pitchRad: pitchRad).pt
+                let p0 = projectHead3D(x: sign * 25.5, y: y0, z: 24.5, yawRad: yawRad, pitchRad: pitchRad).pt
+                let p2 = projectHead3D(x: sign * xEnd, y: yEnd, z: 17.0, yawRad: yawRad, pitchRad: pitchRad).pt
                 let ctrl = CGPoint(x: (p0.x + p2.x) * 0.5, y: (p0.y + p2.y) * 0.5 - 0.8)
                 ctx.move(to: p0)
                 ctx.addQuadCurve(to: p2, control: ctrl)
@@ -778,7 +791,7 @@ final class CatRenderer {
         return pt
     }
 
-    private func drawWirelessHeadphones(in ctx: CGContext, center: CGPoint, physics: CatPhysics, skin: SkinSpec, eyeTheme: EyeColorTheme) {
+    private func drawWirelessHeadband(in ctx: CGContext, center: CGPoint, physics: CatPhysics, skin: SkinSpec, eyeTheme: EyeColorTheme) {
         ctx.saveGState()
         ctx.translateBy(x: center.x, y: center.y)
         ctx.rotate(by: physics.headTilt)
@@ -787,22 +800,19 @@ final class CatRenderer {
         let yaw = physics.headYaw
         let yawRad = yaw * 0.50
         let pitchRad = physics.headPitch * 0.36
-        let farSign: CGFloat = yaw >= 0 ? 1.0 : -1.0
-        let nearSign: CGFloat = -farSign
 
-        let leftCup = cupPoint(side: -1, yaw: yaw, yawRad: yawRad, pitchRad: pitchRad)
-        let rightCup = cupPoint(side: 1, yaw: yaw, yawRad: yawRad, pitchRad: pitchRad)
+        let leftEnd = cupPoint(side: -1, yaw: yaw, yawRad: yawRad, pitchRad: pitchRad)
+        let rightEnd = cupPoint(side: 1, yaw: yaw, yawRad: yawRad, pitchRad: pitchRad)
 
-        drawWirelessCup(side: farSign, cup: farSign < 0 ? leftCup : rightCup, physics: physics, skin: skin, eyeTheme: eyeTheme, in: ctx)
-
-        // Headband uses z: 0..2 so pitch never pushes the band down over the eyes
+        // Pitch-aware wider/higher arch so the band hugs the crown without crossing the upper eyes
         let crownShift = yaw * 1.5
+        let pitchLift = min(0, physics.headPitch) * 6.5
         let bandPts: [CGPoint] = [
-            leftCup,
-            CGPoint(x: -31 + crownShift, y: -28),
-            CGPoint(x: crownShift, y: -34.5),
-            CGPoint(x: 31 + crownShift, y: -28),
-            rightCup,
+            leftEnd,
+            CGPoint(x: -37.0 + crownShift, y: -23.0 + pitchLift * 0.7),
+            CGPoint(x: crownShift, y: -35.0 + pitchLift),
+            CGPoint(x: 37.0 + crownShift, y: -23.0 + pitchLift * 0.7),
+            rightEnd,
         ]
         let bandPath = smoothOpenPath(through: bandPts)
         ctx.addPath(bandPath)
@@ -818,23 +828,42 @@ final class CatRenderer {
 
         // Crisp subtle top highlight arc on headband
         let hlPts = [
-            CGPoint(x: -16 + crownShift, y: -32.8),
-            CGPoint(x: crownShift, y: -34.8),
-            CGPoint(x: 16 + crownShift, y: -32.8),
+            CGPoint(x: -16 + crownShift, y: -33.2 + pitchLift),
+            CGPoint(x: crownShift, y: -35.3 + pitchLift),
+            CGPoint(x: 16 + crownShift, y: -33.2 + pitchLift),
         ]
         ctx.addPath(smoothOpenPath(through: hlPts))
         ctx.setStrokeColor(CGColor(red: 0.85, green: 0.88, blue: 0.92, alpha: 0.70))
         ctx.setLineWidth(1.1)
         ctx.strokePath()
 
+        ctx.restoreGState()
+    }
+
+    private func drawWirelessCups(in ctx: CGContext, center: CGPoint, physics: CatPhysics, skin: SkinSpec, eyeTheme: EyeColorTheme) {
+        ctx.saveGState()
+        ctx.translateBy(x: center.x, y: center.y)
+        ctx.rotate(by: physics.headTilt)
+        ctx.setAlpha(physics.musicLevel)
+
+        let yaw = physics.headYaw
+        let yawRad = yaw * 0.50
+        let pitchRad = physics.headPitch * 0.36
+        let farSign: CGFloat = yaw >= 0 ? 1.0 : -1.0
+        let nearSign: CGFloat = -farSign
+
+        let leftCup = cupPoint(side: -1, yaw: yaw, yawRad: yawRad, pitchRad: pitchRad)
+        let rightCup = cupPoint(side: 1, yaw: yaw, yawRad: yawRad, pitchRad: pitchRad)
+
+        drawWirelessCup(side: farSign, cup: farSign < 0 ? leftCup : rightCup, physics: physics, skin: skin, eyeTheme: eyeTheme, in: ctx)
         drawWirelessCup(side: nearSign, cup: nearSign < 0 ? leftCup : rightCup, physics: physics, skin: skin, eyeTheme: eyeTheme, in: ctx)
         ctx.restoreGState()
     }
 
     private func drawWirelessCup(side: CGFloat, cup: CGPoint, physics: CatPhysics, skin: SkinSpec, eyeTheme: EyeColorTheme, in ctx: CGContext) {
-        let depthScale = 1.0 - side * physics.headYaw * 0.14
+        let depthScale = 1.0 - side * physics.headYaw * 0.22
         let pulse = 1.0 + (0.5 - 0.5 * cos(physics.musicBeatPhase)) * 0.04
-        let w: CGFloat = 7.4 * max(0.75, depthScale) * pulse
+        let w: CGFloat = 7.4 * max(0.68, depthScale) * pulse
         let h: CGFloat = 17.0 * pulse
         let ringColor = eyeTheme.primaryNSColor.cgColor
 
@@ -855,6 +884,76 @@ final class CatRenderer {
         ctx.setStrokeColor(ringColor)
         ctx.setLineWidth(1.4)
         ctx.strokeEllipse(in: ringRect)
+
+        ctx.restoreGState()
+    }
+
+    // MARK: - Bluetooth Speaker (Beside Cookie)
+
+    private func drawBluetoothSpeaker(in ctx: CGContext, seatX: CGFloat, seatY: CGFloat, physics: CatPhysics, eyeTheme: EyeColorTheme) {
+        let spkCenter = CGPoint(x: seatX - 70.0, y: seatY + 2.0)
+
+        ctx.saveGState()
+        ctx.setAlpha(physics.musicLevel)
+
+        // Soft ground shadow
+        ctx.setFillColor(CGColor(red: 0.04, green: 0.05, blue: 0.07, alpha: 0.35))
+        ctx.fillEllipse(in: CGRect(x: spkCenter.x - 14.0, y: seatY + 15.0, width: 28.0, height: 6.0))
+
+        ctx.translateBy(x: spkCenter.x, y: spkCenter.y)
+
+        let w: CGFloat = 24.0
+        let h: CGFloat = 31.0
+        let bodyRect = CGRect(x: -w * 0.5, y: -h * 0.5, width: w, height: h)
+        let bodyPath = CGPath(roundedRect: bodyRect, cornerWidth: 8.5, cornerHeight: 8.5, transform: nil)
+
+        // Charcoal speaker body
+        ctx.setFillColor(CGColor(red: 0.16, green: 0.18, blue: 0.22, alpha: 1.0))
+        ctx.addPath(bodyPath)
+        ctx.fillPath()
+
+        ctx.setStrokeColor(CGColor(red: 0.32, green: 0.35, blue: 0.42, alpha: 0.95))
+        ctx.setLineWidth(1.2)
+        ctx.addPath(bodyPath)
+        ctx.strokePath()
+
+        // Top cap highlight ellipse
+        ctx.setFillColor(CGColor(red: 0.25, green: 0.28, blue: 0.34, alpha: 0.9))
+        ctx.fillEllipse(in: CGRect(x: -w * 0.36, y: -h * 0.5 + 2.5, width: w * 0.72, height: 5.0))
+
+        // Subtle speaker grille dots
+        ctx.setFillColor(CGColor(red: 0.09, green: 0.10, blue: 0.13, alpha: 0.85))
+        for row in 0..<3 {
+            let gy = -6.0 + CGFloat(row) * 4.2
+            for col in -1...1 {
+                let gx = CGFloat(col) * 4.5
+                ctx.fillEllipse(in: CGRect(x: gx - 1.1, y: gy - 1.1, width: 2.2, height: 2.2))
+            }
+        }
+
+        // Glowing accent band matching Cookie's eye color
+        let accentColor = eyeTheme.primaryNSColor.cgColor
+        ctx.setStrokeColor(accentColor)
+        ctx.setLineWidth(1.8)
+        ctx.setLineCap(.round)
+        ctx.move(to: CGPoint(x: -w * 0.42, y: 8.5))
+        ctx.addQuadCurve(to: CGPoint(x: w * 0.42, y: 8.5), control: CGPoint(x: 0, y: 11.2))
+        ctx.strokePath()
+
+        // Pulsing soundwave arcs on left and right
+        let wavePhase = 0.5 - 0.5 * cos(physics.musicBeatPhase)
+        for sign in [-1.0, 1.0] as [CGFloat] {
+            for idx in 0..<2 {
+                let radius = 15.5 + CGFloat(idx) * 4.5 + wavePhase * 1.8
+                let alpha = (0.75 - CGFloat(idx) * 0.28) * (0.55 + wavePhase * 0.45)
+                ctx.setStrokeColor(eyeTheme.primaryNSColor.withAlphaComponent(alpha).cgColor)
+                ctx.setLineWidth(1.4)
+                let startA: CGFloat = sign > 0 ? -0.52 : .pi - 0.52
+                let endA: CGFloat = sign > 0 ? 0.52 : .pi + 0.52
+                ctx.addArc(center: CGPoint(x: sign * 2.0, y: -1.0), radius: radius, startAngle: startA, endAngle: endA, clockwise: false)
+                ctx.strokePath()
+            }
+        }
 
         ctx.restoreGState()
     }
