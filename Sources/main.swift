@@ -45,6 +45,13 @@ if CommandLine.arguments.contains("--render-preview") {
             p.yawnLevel = 1.0
             p.headPitch = -0.25
         }),
+        ("paw_swat", .black, { p in
+            p.huntingLevel = 1.0
+            p.headYaw = 0.28
+            p.idleAction = .pawSwat
+            p.idleActionBlend = 1.0
+            p.idleActionPhase = 0.2
+        }),
         ("sleeping", .black, { p in
             p.sleepLevel = 1.0
             p.squashY = 0.68

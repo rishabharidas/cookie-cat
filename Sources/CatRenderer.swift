@@ -611,8 +611,8 @@ final class CatRenderer {
         ctx.translateBy(x: proj.pt.x, y: proj.pt.y)
         ctx.scaleBy(x: foreshortenX, y: foreshortenY)
 
-        // Happy closed eyes when petting, yawning, idle grooming/scratching, or sleeping
-        let isHappy = physics.pettingLevel > 0.35 || physics.idleAction != .none || physics.yawnLevel > 0.35
+        // Happy closed eyes when petting, yawning, idle grooming/scratching, or sleeping (keep boba eyes open for pawSwat!)
+        let isHappy = physics.pettingLevel > 0.35 || physics.idleAction == .lickingPaw || physics.idleAction == .scratching || physics.yawnLevel > 0.35
         if isHappy || physics.sleepLevel > 0.65 {
             ctx.setStrokeColor(eyeColor.cgColor)
             // Delicate, thinner eyelids for sleeping (1.45px) and soft squints (1.85px)
@@ -716,7 +716,10 @@ final class CatRenderer {
         ctx.rotate(by: bodyTilt)
         ctx.scaleBy(x: sx, y: sy)
 
-        let leftLifting = (physics.idleAction == .lickingPaw && physics.idleActionBlend > 0.02)
+        let swatSide: CGFloat = physics.headYaw >= 0 ? 1.0 : -1.0
+        let swatLifting = (physics.idleAction == .pawSwat && physics.idleActionBlend > 0.02)
+        let leftLifting = (physics.idleAction == .lickingPaw && physics.idleActionBlend > 0.02) || (swatLifting && swatSide < 0)
+        let rightLifting = (swatLifting && swatSide > 0)
         if !leftLifting {
             drawIdleFrontLeg(
                 in: ctx,
@@ -727,14 +730,16 @@ final class CatRenderer {
                 showBorder: showBorder
             )
         }
-        drawIdleFrontLeg(
-            in: ctx,
-            top: CGPoint(x: idleTopX + chestParallax, y: idleTopY),
-            bottom: CGPoint(x: idleBotX + chestParallax * 0.4, y: 12 + dangleY),
-            isLeft: false,
-            skin: skin,
-            showBorder: showBorder
-        )
+        if !rightLifting {
+            drawIdleFrontLeg(
+                in: ctx,
+                top: CGPoint(x: idleTopX + chestParallax, y: idleTopY),
+                bottom: CGPoint(x: idleBotX + chestParallax * 0.4, y: 12 + dangleY),
+                isLeft: false,
+                skin: skin,
+                showBorder: showBorder
+            )
+        }
         ctx.restoreGState()
     }
 
@@ -1016,6 +1021,33 @@ final class CatRenderer {
 
             ctx.setFillColor(pawColor(skin).cgColor)
             ctx.fillEllipse(in: CGRect(x: footPos.x - 7.0, y: footPos.y - 5.5, width: 14, height: 11))
+
+        case .pawSwat:
+            // Smoothly lift the SAME front leg from its resting spot to swat beside the cheek
+            let side: CGFloat = physics.headYaw >= 0 ? 1.0 : -1.0
+            let sy = physics.squashY
+            let shoulder = CGPoint(x: seatX + side * 18.0 + physics.headYaw * 3.5, y: seatY - 30.0 * sy)
+            let restBottom = CGPoint(x: seatX + side * 16.0 + physics.headYaw * 1.4, y: seatY + 12.0 * sy)
+            let swingX = sin(physics.idleActionPhase * 22.0) * 7.0 * blend
+            let swingY = cos(physics.idleActionPhase * 22.0) * 4.5 * blend
+            let target = CGPoint(x: headCenter.x + side * 44.0 + swingX, y: headCenter.y + 14.0 + swingY)
+            let pawPos = CGPoint(x: lerp(restBottom.x, target.x, blend), y: lerp(restBottom.y, target.y, blend))
+
+            ctx.setStrokeColor(skin.palette.outline)
+            ctx.setLineWidth(13.0)
+            ctx.setLineCap(.round)
+            ctx.move(to: shoulder)
+            ctx.addQuadCurve(to: pawPos, control: CGPoint(x: shoulder.x + side * 14.0 * blend, y: (shoulder.y + pawPos.y) * 0.5))
+            ctx.strokePath()
+
+            ctx.setStrokeColor(pawColor(skin).cgColor)
+            ctx.setLineWidth(10.5)
+            ctx.move(to: shoulder)
+            ctx.addQuadCurve(to: pawPos, control: CGPoint(x: shoulder.x + side * 14.0 * blend, y: (shoulder.y + pawPos.y) * 0.5))
+            ctx.strokePath()
+
+            ctx.setFillColor(pawColor(skin).cgColor)
+            ctx.fillEllipse(in: CGRect(x: pawPos.x - 7.5, y: pawPos.y - 6.0, width: 15, height: 12))
 
         case .none:
             break
