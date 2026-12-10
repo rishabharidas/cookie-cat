@@ -320,8 +320,8 @@ final class CatRenderer {
                     mask.move(to: headPt(sign * 3.5, -36))
                     mask.addQuadCurve(to: headPt(sign * 9.0, -4), control: headPt(sign * 6.0, -18))
                     mask.addQuadCurve(to: headPt(sign * 26.0, 6), control: headPt(sign * 16.0, 5))
-                    mask.addLine(to: headPt(sign * 48.0, 9))
-                    mask.addLine(to: headPt(sign * 48.0, -38))
+                    mask.addLine(to: H(sign * 78.0, 12))
+                    mask.addLine(to: H(sign * 78.0, -58))
                     mask.closeSubpath()
                     ctx.setFillColor(patchColor)
                     ctx.addPath(mask)
@@ -376,26 +376,29 @@ final class CatRenderer {
             }
 
             // 1. Plush British Bicolor hood/cheek mask leaving a soft rounded muzzle & chin bib
+            // Outer boundary uses H(±78, ...) so extreme yaw/pitch or wide cheeks never leave an edge gap
             let hood = CGMutablePath()
-            hood.move(to: headPt(-52, -40))
-            hood.addLine(to: headPt(52, -40))
-            hood.addLine(to: headPt(52, 16))
-            hood.addQuadCurve(to: headPt(22, 6), control: headPt(36, 14))
+            hood.move(to: H(-78, -58))
+            hood.addLine(to: H(78, -58))
+            hood.addLine(to: H(78, 22))
+            hood.addQuadCurve(to: headPt(22, 6), control: headPt(42, 16))
             hood.addQuadCurve(to: headPt(0, -1), control: headPt(11, 0))
             hood.addQuadCurve(to: headPt(-22, 6), control: headPt(-11, 0))
-            hood.addQuadCurve(to: headPt(-52, 16), control: headPt(-36, 14))
+            hood.addQuadCurve(to: H(-78, 22), control: headPt(-42, 16))
             hood.closeSubpath()
             ctx.setFillColor(patchColor)
             ctx.addPath(hood)
             ctx.fillPath()
 
             // 2. Plush shoulder/flank saddle wrap leaving a soft oval chest & belly bib
+            // When sleeping, smoothly widen the flank wrap around the curled donut back
+            let sleepSpread = sleep * 14.0
             for sign in [-1.0, 1.0] as [CGFloat] {
                 let flank = CGMutablePath()
-                flank.move(to: B(sign * 56, -54))
-                flank.addQuadCurve(to: B(sign * 25, -24), control: B(sign * 34, -42))
-                flank.addQuadCurve(to: B(sign * 29, 10), control: B(sign * 19, -5))
-                flank.addLine(to: B(sign * 56, 14))
+                flank.move(to: B(sign * 88, -95))
+                flank.addQuadCurve(to: B(sign * (25 - sleepSpread * 0.4), -24 + sleep * 4.0), control: B(sign * (36 - sleepSpread * 0.6), -58))
+                flank.addQuadCurve(to: B(sign * (29 - sleepSpread * 0.3), 24), control: B(sign * (19 - sleepSpread * 0.3), -2))
+                flank.addLine(to: B(sign * 88, 28))
                 flank.closeSubpath()
                 ctx.setFillColor(patchColor)
                 ctx.addPath(flank)
