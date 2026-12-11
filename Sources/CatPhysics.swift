@@ -8,6 +8,7 @@ struct FloatingParticle {
         case sparkle      // ✦
         case heart        // ♥
         case sleepZ       // z
+        case scratchMark  // ///
     }
 
     var kind: Kind
@@ -27,6 +28,7 @@ enum IdleAction {
     case lickingPaw
     case scratching
     case pawSwat
+    case bellyScratch
 }
 
 /// Drives 2.5D gaze tracking, hunting/boba eyes, blinking, petting, sleep, idle grooming/scratching, and music vibe.
@@ -45,13 +47,19 @@ final class CatPhysics {
     var yawnLevel: CGFloat = 0
     var sleepLevel: CGFloat = 0
     var musicLevel: CGFloat = 0
+    var angryLevel: CGFloat = 0
+    var angryCursorLocal: CGPoint = CGPoint(x: 150, y: 185)
 
-    // Natural cat idle actions (licking paw, scratching ear, playful paw-swat)
+    // Natural cat idle actions (licking paw, scratching ear, playful paw-swat, angry belly scratch)
     var idleAction: IdleAction = .none
     var idleActionBlend: CGFloat = 0
     var idleActionPhase: CGFloat = 0
     var pawSwatSide: CGFloat = 1.0
     private var pawSwatCooldown: CGFloat = 0
+    private var scratchCooldown: CGFloat = 0
+    private var bellyRubTime: CGFloat = 0
+    private var bellyWiggleCount: Int = 0
+    private var lastBellyDx: CGFloat = 0
 
     // Continuous motion phases
     var breathPhase: CGFloat = 0
@@ -97,9 +105,21 @@ final class CatPhysics {
     }
 
     func triggerPet(atLocalPoint point: CGPoint) {
-        pettingLevel = 1.0
         sleepLevel = 0.0
         lastCursorMoveTime = ProcessInfo.processInfo.systemUptime
+
+        // Touching the belly makes Cookie spicy & scratch at the cursor; head pets make Cookie happy!
+        let headCy = 122.0 + headBobY
+        if point.y > headCy + 26.0 {
+            pettingLevel = 0.0
+            angryLevel = 1.0
+            angryCursorLocal = point
+            triggerBellyScratch(at: point)
+            return
+        }
+
+        angryLevel = 0.0
+        pettingLevel = 1.0
 
         if particles.count < 24 {
             let activeHearts = particles.filter { $0.kind == .heart }.count
@@ -137,9 +157,11 @@ final class CatPhysics {
 
         // 1. Cursor delta & velocity for hunting mode + idle sleep
         var cursorSpeed: CGFloat = 0
+        var deltaX: CGFloat = 0
         if let prev = lastCursorPos {
             let dx = cursorGlobalPos.x - prev.x
             let dy = cursorGlobalPos.y - prev.y
+            deltaX = dx
             let dist = hypot(dx, dy)
             cursorSpeed = dist / max(dt, 0.001)
             if dist > 1.5 {
@@ -166,15 +188,49 @@ final class CatPhysics {
         let hdx = (localX - headCx) / 46.0
         let hdy = (localY - headCy) / 40.0
         let onHead = (hdx * hdx + hdy * hdy) <= 1.0
+        let onBelly = !onHead && localY > headCy + 24.0 && CatRenderer.hitTest(localPoint: CGPoint(x: localX, y: localY), physics: self)
 
         if onHead && cursorSpeed > 25 && cursorSpeed < 750 && !isDragging {
             pettingLevel = min(1.0, pettingLevel + dt * 3.2)
+            angryLevel = max(0.0, angryLevel - dt * 3.0)
             sleepLevel = max(0.0, sleepLevel - dt * 3.0)
             yawnLevel = 0
             hasYawnedThisIdle = false
         } else {
             // Petting decay
             pettingLevel = max(0.0, pettingLevel - dt * 0.9)
+        }
+
+        scratchCooldown = max(0, scratchCooldown - dt)
+        if onBelly && cursorSpeed > 25 && cursorSpeed < 750 && !isDragging {
+            bellyRubTime += dt
+            if abs(deltaX) > 1.0 {
+                if (deltaX > 0 && lastBellyDx < 0) || (deltaX < 0 && lastBellyDx > 0) {
+                    bellyWiggleCount += 1
+                }
+                lastBellyDx = deltaX
+            }
+            // Only get angry if actually wiggling/rubbing the belly (not just passing the mouse over)
+            if bellyWiggleCount >= 2 || bellyRubTime >= 0.45 {
+                angryLevel = min(1.0, angryLevel + dt * 3.5)
+                pettingLevel = 0.0
+                sleepLevel = max(0.0, sleepLevel - dt * 3.0)
+                yawnLevel = 0
+                hasYawnedThisIdle = false
+                angryCursorLocal = CGPoint(x: localX, y: localY)
+                if angryLevel > 0.50 && scratchCooldown <= 0 {
+                    triggerBellyScratch(at: angryCursorLocal)
+                }
+            }
+        } else {
+            if !onBelly {
+                bellyRubTime = 0
+                bellyWiggleCount = 0
+                lastBellyDx = 0
+            } else {
+                bellyRubTime = max(0, bellyRubTime - dt * 1.5)
+            }
+            angryLevel = max(0.0, angryLevel - dt * 0.75)
         }
 
         if idleSeconds < 5.0 {
@@ -234,6 +290,9 @@ final class CatPhysics {
                 targetTilt += (0.26 + sin(idleActionPhase * 18.0) * 0.05) * idleActionBlend
             case .pawSwat:
                 targetTilt += sin(idleActionPhase * 22.0) * 0.08 * idleActionBlend
+            case .bellyScratch:
+                targetPitch += 0.14 * idleActionBlend
+                targetTilt += sin(idleActionPhase * 32.0) * 0.10 * idleActionBlend
             case .none:
                 break
             }
@@ -256,7 +315,7 @@ final class CatPhysics {
 
         // 3. Breathing, tail wave, and music beat
         breathPhase += dt * (sleepLevel > 0.5 ? 1.4 : 2.2)
-        tailPhase += dt * (1.9 + huntingLevel * 4.2 + musicLevel * (1.4 + audioEnergy * 1.4))
+        tailPhase += dt * (1.9 + huntingLevel * 4.2 + angryLevel * 4.8 + musicLevel * (1.4 + audioEnergy * 1.4))
         if musicLevel > 0.05 {
             musicBeatPhase += dt * beatRate
         }
@@ -282,25 +341,29 @@ final class CatPhysics {
             pawSwatCooldown = 4.0
         }
 
-        if (huntingLevel > 0.35 && idleAction != .pawSwat) || sleepLevel > 0.4 || pettingLevel > 0.3 {
+        if (huntingLevel > 0.35 && idleAction != .pawSwat && idleAction != .bellyScratch)
+            || sleepLevel > 0.4
+            || (pettingLevel > 0.3 && idleAction != .bellyScratch) {
             idleActionRemaining = 0
         }
         if idleActionRemaining > 0 {
             idleActionRemaining -= dt
             idleActionPhase += dt
-            idleActionBlend = lerp(idleActionBlend, 1.0, dt * (idleAction == .pawSwat ? 14.0 : 7.5))
+            let blendSpeed: CGFloat = (idleAction == .pawSwat || idleAction == .bellyScratch) ? 16.0 : 7.5
+            idleActionBlend = lerp(idleActionBlend, 1.0, dt * blendSpeed)
             if idleActionRemaining <= 0 {
-                if idleAction != .pawSwat {
+                if idleAction != .pawSwat && idleAction != .bellyScratch {
                     nextIdleActionTimer = CGFloat.random(in: 9.0...17.0)
                 }
             }
         } else {
-            idleActionBlend = lerp(idleActionBlend, 0.0, dt * (idleAction == .pawSwat ? 10.0 : 6.5))
+            let unblendSpeed: CGFloat = (idleAction == .pawSwat || idleAction == .bellyScratch) ? 11.0 : 6.5
+            idleActionBlend = lerp(idleActionBlend, 0.0, dt * unblendSpeed)
             if idleActionBlend < 0.02 {
                 idleAction = .none
                 idleActionPhase = 0
             }
-            if sleepLevel < 0.3 && huntingLevel < 0.25 && pettingLevel < 0.2 {
+            if sleepLevel < 0.3 && huntingLevel < 0.25 && pettingLevel < 0.2 && angryLevel < 0.2 {
                 nextIdleActionTimer -= dt
                 if nextIdleActionTimer <= 0 {
                     idleAction = Bool.random() ? .lickingPaw : .scratching
@@ -434,10 +497,35 @@ final class CatPhysics {
         // Advance and prune
         for i in particles.indices {
             particles[i].age += dt
-            particles[i].x += (particles[i].vx + sin(particles[i].age * 3.5 + particles[i].phase) * 9.0) * dt
-            particles[i].y += particles[i].vy * dt
+            if particles[i].kind != .scratchMark {
+                particles[i].x += (particles[i].vx + sin(particles[i].age * 3.5 + particles[i].phase) * 9.0) * dt
+                particles[i].y += particles[i].vy * dt
+            }
         }
         particles.removeAll { $0.age >= $0.lifetime }
+    }
+
+    private func triggerBellyScratch(at localPoint: CGPoint) {
+        idleAction = .bellyScratch
+        pawSwatSide = localPoint.x >= 150.0 ? 1.0 : -1.0
+        idleActionRemaining = 0.42
+        idleActionPhase = 0
+        scratchCooldown = 1.35
+
+        if particles.count < 28 {
+            particles.append(FloatingParticle(
+                kind: .scratchMark,
+                x: localPoint.x,
+                y: localPoint.y,
+                vx: 0,
+                vy: 0,
+                age: 0,
+                lifetime: 2.6,
+                scale: 1.0,
+                phase: CGFloat.random(in: -0.25...0.25),
+                color: CGColor(red: 1.0, green: 0.36, blue: 0.42, alpha: 1.0)
+            ))
+        }
     }
 }
 

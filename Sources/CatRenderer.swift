@@ -470,7 +470,7 @@ final class CatRenderer {
 
         let yawRad = physics.headYaw * 0.50
         let pitchRad = physics.headPitch * 0.36
-        let fold = physics.huntingLevel * 0.22 + physics.sleepLevel * 0.14
+        let fold = physics.huntingLevel * 0.22 + physics.sleepLevel * 0.14 + physics.angryLevel * 0.26
         let twitchL = physics.earTwitchLeft * 0.14
         let twitchR = -physics.earTwitchRight * 0.14
 
@@ -577,6 +577,15 @@ final class CatRenderer {
             ctx.setStrokeColor(skin.palette.outline)
             ctx.setLineWidth(1.1)
             ctx.strokeEllipse(in: yawnRect)
+        } else if physics.angryLevel > 0.38 {
+            // Grumpy inverted `∧` mouth when belly-rubbed
+            ctx.setStrokeColor(skin.palette.mouth)
+            ctx.setAlpha(0.88)
+            ctx.setLineWidth(1.3)
+            ctx.setLineCap(.round)
+            ctx.move(to: CGPoint(x: mouthL.x, y: mouthL.y + 0.6))
+            ctx.addQuadCurve(to: CGPoint(x: mouthR.x, y: mouthR.y + 0.6), control: CGPoint(x: mouthM.x, y: mouthM.y - 3.0))
+            ctx.strokePath()
         } else {
             ctx.setStrokeColor(skin.palette.mouth)
             ctx.setAlpha(0.75)
@@ -586,6 +595,20 @@ final class CatRenderer {
             ctx.addQuadCurve(to: mouthM, control: CGPoint(x: (mouthL.x + mouthM.x) * 0.5, y: mouthL.y + 1.6))
             ctx.addQuadCurve(to: mouthR, control: CGPoint(x: (mouthM.x + mouthR.x) * 0.5, y: mouthR.y + 1.6))
             ctx.strokePath()
+
+            // Small pink tongue peeking out when licking paw
+            if physics.idleAction == .lickingPaw && physics.idleActionBlend > 0.2 {
+                let lickOut = (0.35 + 0.65 * max(0.0, sin(physics.idleActionPhase * 11.0 - 0.4))) * physics.idleActionBlend
+                let tW: CGFloat = 4.6
+                let tH: CGFloat = 3.2 + lickOut * 3.4
+                let tongueRect = CGRect(x: mouthM.x - tW * 0.5 - 0.8, y: mouthM.y + 0.4, width: tW, height: tH)
+                ctx.setAlpha(min(1.0, physics.idleActionBlend * 1.4))
+                ctx.setFillColor(CGColor(red: 1.0, green: 0.48, blue: 0.61, alpha: 1.0))
+                ctx.fillEllipse(in: tongueRect)
+                ctx.setStrokeColor(skin.palette.outline)
+                ctx.setLineWidth(0.7)
+                ctx.strokeEllipse(in: tongueRect)
+            }
         }
         ctx.restoreGState()
 
@@ -647,6 +670,23 @@ final class CatRenderer {
         }
         if closure > 0 {
             ctx.clip(to: CGRect(x: -rx - 2, y: -ry + 2 * ry * closure, width: 2 * rx + 4, height: 2 * ry * (1 - closure)))
+        }
+
+        // Furrowed angry brow clip slanting inward toward the nose
+        if physics.angryLevel > 0.2 {
+            let anger = physics.angryLevel
+            let browClip = CGMutablePath()
+            let outerY = -ry + 1.0 * anger
+            let innerY = -ry + 9.5 * anger
+            let leftTopY = isLeft ? outerY : innerY
+            let rightTopY = isLeft ? innerY : outerY
+            browClip.move(to: CGPoint(x: -rx - 2, y: leftTopY))
+            browClip.addLine(to: CGPoint(x: rx + 2, y: rightTopY))
+            browClip.addLine(to: CGPoint(x: rx + 2, y: ry + 2))
+            browClip.addLine(to: CGPoint(x: -rx - 2, y: ry + 2))
+            browClip.closeSubpath()
+            ctx.addPath(browClip)
+            ctx.clip()
         }
 
         ctx.setFillColor(eyeColor.cgColor)
@@ -720,7 +760,7 @@ final class CatRenderer {
         ctx.scaleBy(x: sx, y: sy)
 
         let swatSide: CGFloat = physics.pawSwatSide
-        let swatLifting = (physics.idleAction == .pawSwat && physics.idleActionBlend > 0.02)
+        let swatLifting = (physics.idleAction == .pawSwat || physics.idleAction == .bellyScratch) && physics.idleActionBlend > 0.02
         let leftLifting = (physics.idleAction == .lickingPaw && physics.idleActionBlend > 0.02) || (swatLifting && swatSide < 0)
         let rightLifting = (swatLifting && swatSide > 0)
         if !leftLifting {
@@ -1052,6 +1092,35 @@ final class CatRenderer {
             ctx.setFillColor(pawColor(skin).cgColor)
             ctx.fillEllipse(in: CGRect(x: pawPos.x - 7.5, y: pawPos.y - 6.0, width: 15, height: 12))
 
+        case .bellyScratch:
+            // Fast angry swipe from chest toward the belly cursor
+            let side: CGFloat = physics.pawSwatSide
+            let sy = physics.squashY
+            let shoulder = CGPoint(x: seatX + side * 18.0, y: seatY - 30.0 * sy)
+            let restBottom = CGPoint(x: seatX + side * 16.0, y: seatY + 12.0 * sy)
+            let swipe = sin(physics.idleActionPhase * 28.0) * 10.0 * blend
+            let target = CGPoint(
+                x: physics.angryCursorLocal.x + swipe * 0.7,
+                y: physics.angryCursorLocal.y - abs(swipe) * 0.4
+            )
+            let pawPos = CGPoint(x: lerp(restBottom.x, target.x, blend), y: lerp(restBottom.y, target.y, blend))
+
+            ctx.setStrokeColor(skin.palette.outline)
+            ctx.setLineWidth(13.0)
+            ctx.setLineCap(.round)
+            ctx.move(to: shoulder)
+            ctx.addQuadCurve(to: pawPos, control: CGPoint(x: shoulder.x + side * 16.0 * blend, y: (shoulder.y + pawPos.y) * 0.45))
+            ctx.strokePath()
+
+            ctx.setStrokeColor(pawColor(skin).cgColor)
+            ctx.setLineWidth(10.5)
+            ctx.move(to: shoulder)
+            ctx.addQuadCurve(to: pawPos, control: CGPoint(x: shoulder.x + side * 16.0 * blend, y: (shoulder.y + pawPos.y) * 0.45))
+            ctx.strokePath()
+
+            ctx.setFillColor(pawColor(skin).cgColor)
+            ctx.fillEllipse(in: CGRect(x: pawPos.x - 7.5, y: pawPos.y - 6.0, width: 15, height: 12))
+
         case .none:
             break
         }
@@ -1068,6 +1137,32 @@ final class CatRenderer {
             ctx.saveGState()
             ctx.setAlpha(alpha)
 
+            if p.kind == .scratchMark {
+                // 3 crisp diagonal claw scratch marks on screen (`///`)
+                ctx.translateBy(x: p.x, y: p.y)
+                ctx.rotate(by: -0.35 + p.phase)
+                ctx.setLineCap(.round)
+
+                let offsets: [CGFloat] = [-4.5, 0.0, 4.5]
+                let lengths: [CGFloat] = [14.0, 18.0, 13.0]
+                for (dx, len) in zip(offsets, lengths) {
+                    let p0 = CGPoint(x: dx, y: -len * 0.5)
+                    let p1 = CGPoint(x: dx - 2.0, y: len * 0.5)
+                    let ctrl = CGPoint(x: dx + 1.2, y: 0)
+                    ctx.setStrokeColor(CGColor(red: 0.12, green: 0.05, blue: 0.08, alpha: 0.45))
+                    ctx.setLineWidth(2.0)
+                    ctx.move(to: p0); ctx.addQuadCurve(to: p1, control: ctrl)
+                    ctx.strokePath()
+
+                    ctx.setStrokeColor(p.color)
+                    ctx.setLineWidth(1.1)
+                    ctx.move(to: p0); ctx.addQuadCurve(to: p1, control: ctrl)
+                    ctx.strokePath()
+                }
+                ctx.restoreGState()
+                continue
+            }
+
             let symbol: String
             switch p.kind {
             case .noteSingle: symbol = "♪"
@@ -1075,6 +1170,7 @@ final class CatRenderer {
             case .sparkle: symbol = "✦"
             case .heart: symbol = "♥"
             case .sleepZ: symbol = "z"
+            case .scratchMark: symbol = ""
             }
 
             let fontSize = 15.0 * p.scale

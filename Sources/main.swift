@@ -61,6 +61,22 @@ if CommandLine.arguments.contains("--render-preview") {
             p.idleActionBlend = 1.0
             p.idleActionPhase = 0.2
         }),
+        ("licking", .black, { p in
+            p.idleAction = .lickingPaw
+            p.idleActionBlend = 1.0
+            p.idleActionPhase = 0.25
+        }),
+        ("angry_scratch", .black, { p in
+            p.angryLevel = 1.0
+            p.angryCursorLocal = CGPoint(x: 162, y: 186)
+            p.idleAction = .bellyScratch
+            p.pawSwatSide = 1.0
+            p.idleActionBlend = 1.0
+            p.idleActionPhase = 0.15
+            p.particles = [
+                FloatingParticle(kind: .scratchMark, x: 162, y: 186, vx: 0, vy: 0, age: 0.4, lifetime: 2.6, scale: 1.0, phase: 0.0, color: CGColor(red: 1.0, green: 0.36, blue: 0.42, alpha: 1.0)),
+            ]
+        }),
         ("sleeping", .black, { p in
             p.sleepLevel = 1.0
             p.squashY = 0.68
