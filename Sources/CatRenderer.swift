@@ -719,7 +719,7 @@ final class CatRenderer {
         ctx.rotate(by: bodyTilt)
         ctx.scaleBy(x: sx, y: sy)
 
-        let swatSide: CGFloat = physics.headYaw >= 0 ? 1.0 : -1.0
+        let swatSide: CGFloat = physics.pawSwatSide
         let swatLifting = (physics.idleAction == .pawSwat && physics.idleActionBlend > 0.02)
         let leftLifting = (physics.idleAction == .lickingPaw && physics.idleActionBlend > 0.02) || (swatLifting && swatSide < 0)
         let rightLifting = (swatLifting && swatSide > 0)
@@ -1027,7 +1027,7 @@ final class CatRenderer {
 
         case .pawSwat:
             // Smoothly lift the SAME front leg from its resting spot to swat beside the cheek
-            let side: CGFloat = physics.headYaw >= 0 ? 1.0 : -1.0
+            let side: CGFloat = physics.pawSwatSide
             let sy = physics.squashY
             let shoulder = CGPoint(x: seatX + side * 18.0 + physics.headYaw * 3.5, y: seatY - 30.0 * sy)
             let restBottom = CGPoint(x: seatX + side * 16.0 + physics.headYaw * 1.4, y: seatY + 12.0 * sy)

@@ -57,6 +57,7 @@ if CommandLine.arguments.contains("--render-preview") {
             p.huntingLevel = 1.0
             p.headYaw = 0.28
             p.idleAction = .pawSwat
+            p.pawSwatSide = 1.0
             p.idleActionBlend = 1.0
             p.idleActionPhase = 0.2
         }),

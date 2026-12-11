@@ -50,6 +50,7 @@ final class CatPhysics {
     var idleAction: IdleAction = .none
     var idleActionBlend: CGFloat = 0
     var idleActionPhase: CGFloat = 0
+    var pawSwatSide: CGFloat = 1.0
     private var pawSwatCooldown: CGFloat = 0
 
     // Continuous motion phases
@@ -275,6 +276,7 @@ final class CatPhysics {
         pawSwatCooldown = max(0, pawSwatCooldown - dt)
         if huntingLevel > 0.35 && onHead && sleepLevel < 0.2 && pettingLevel < 0.3 && !isDragging && idleAction == .none && pawSwatCooldown <= 0 {
             idleAction = .pawSwat
+            pawSwatSide = headYaw >= 0 ? 1.0 : -1.0
             idleActionRemaining = 0.85
             idleActionPhase = 0
             pawSwatCooldown = 4.0
