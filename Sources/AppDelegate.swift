@@ -119,6 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupOverlayWindow()
         setupStatusItem()
         startAnimationLoop(interval: 1.0 / 30.0)
+        UpdateChecker.checkInBackgroundIfNeeded()
     }
 
     private func setupOverlayWindow() {
@@ -498,6 +499,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(.separator())
 
+        let updateItem = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
+        updateItem.target = self
+        menu.addItem(updateItem)
+
         let quitItem = NSMenuItem(title: "Quit Cookie", action: #selector(quitApp), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
@@ -575,6 +580,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         UserDefaults.standard.set(false, forKey: PrefKey.hasPos)
         let origin = initialWindowOrigin(for: overlayWindow.frame.size)
         overlayWindow.setFrameOrigin(origin)
+    }
+
+    @objc private func checkForUpdates() {
+        UpdateChecker.checkManually()
     }
 
     @objc private func quitApp() {

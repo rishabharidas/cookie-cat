@@ -21,6 +21,7 @@ SOURCES=(
   Sources/CatPhysics.swift
   Sources/CatRenderer.swift
   Sources/OverlayWindow.swift
+  Sources/UpdateChecker.swift
   Sources/AppDelegate.swift
   Sources/main.swift
 )
