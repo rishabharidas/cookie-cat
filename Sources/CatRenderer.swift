@@ -320,8 +320,8 @@ final class CatRenderer {
                     mask.move(to: headPt(sign * 3.5, -36))
                     mask.addQuadCurve(to: headPt(sign * 9.0, -4), control: headPt(sign * 6.0, -18))
                     mask.addQuadCurve(to: headPt(sign * 26.0, 6), control: headPt(sign * 16.0, 5))
-                    mask.addLine(to: headPt(sign * 48.0, 9))
-                    mask.addLine(to: headPt(sign * 48.0, -38))
+                    mask.addLine(to: H(sign * 78.0, 12))
+                    mask.addLine(to: H(sign * 78.0, -58))
                     mask.closeSubpath()
                     ctx.setFillColor(patchColor)
                     ctx.addPath(mask)
@@ -376,26 +376,29 @@ final class CatRenderer {
             }
 
             // 1. Plush British Bicolor hood/cheek mask leaving a soft rounded muzzle & chin bib
+            // Outer boundary uses H(±78, ...) so extreme yaw/pitch or wide cheeks never leave an edge gap
             let hood = CGMutablePath()
-            hood.move(to: headPt(-52, -40))
-            hood.addLine(to: headPt(52, -40))
-            hood.addLine(to: headPt(52, 16))
-            hood.addQuadCurve(to: headPt(22, 6), control: headPt(36, 14))
+            hood.move(to: H(-78, -58))
+            hood.addLine(to: H(78, -58))
+            hood.addLine(to: H(78, 22))
+            hood.addQuadCurve(to: headPt(22, 6), control: headPt(42, 16))
             hood.addQuadCurve(to: headPt(0, -1), control: headPt(11, 0))
             hood.addQuadCurve(to: headPt(-22, 6), control: headPt(-11, 0))
-            hood.addQuadCurve(to: headPt(-52, 16), control: headPt(-36, 14))
+            hood.addQuadCurve(to: H(-78, 22), control: headPt(-42, 16))
             hood.closeSubpath()
             ctx.setFillColor(patchColor)
             ctx.addPath(hood)
             ctx.fillPath()
 
             // 2. Plush shoulder/flank saddle wrap leaving a soft oval chest & belly bib
+            // When sleeping, smoothly widen the flank wrap around the curled donut back
+            let sleepSpread = sleep * 14.0
             for sign in [-1.0, 1.0] as [CGFloat] {
                 let flank = CGMutablePath()
-                flank.move(to: B(sign * 56, -54))
-                flank.addQuadCurve(to: B(sign * 25, -24), control: B(sign * 34, -42))
-                flank.addQuadCurve(to: B(sign * 29, 10), control: B(sign * 19, -5))
-                flank.addLine(to: B(sign * 56, 14))
+                flank.move(to: B(sign * 88, -95))
+                flank.addQuadCurve(to: B(sign * (25 - sleepSpread * 0.4), -24 + sleep * 4.0), control: B(sign * (36 - sleepSpread * 0.6), -58))
+                flank.addQuadCurve(to: B(sign * (29 - sleepSpread * 0.3), 24), control: B(sign * (19 - sleepSpread * 0.3), -2))
+                flank.addLine(to: B(sign * 88, 28))
                 flank.closeSubpath()
                 ctx.setFillColor(patchColor)
                 ctx.addPath(flank)
@@ -611,8 +614,8 @@ final class CatRenderer {
         ctx.translateBy(x: proj.pt.x, y: proj.pt.y)
         ctx.scaleBy(x: foreshortenX, y: foreshortenY)
 
-        // Happy closed eyes when petting, yawning, idle grooming/scratching, or sleeping
-        let isHappy = physics.pettingLevel > 0.35 || physics.idleAction != .none || physics.yawnLevel > 0.35
+        // Happy closed eyes when petting, yawning, idle grooming/scratching, or sleeping (keep boba eyes open for pawSwat!)
+        let isHappy = physics.pettingLevel > 0.35 || physics.idleAction == .lickingPaw || physics.idleAction == .scratching || physics.yawnLevel > 0.35
         if isHappy || physics.sleepLevel > 0.65 {
             ctx.setStrokeColor(eyeColor.cgColor)
             // Delicate, thinner eyelids for sleeping (1.45px) and soft squints (1.85px)
@@ -716,7 +719,10 @@ final class CatRenderer {
         ctx.rotate(by: bodyTilt)
         ctx.scaleBy(x: sx, y: sy)
 
-        let leftLifting = (physics.idleAction == .lickingPaw && physics.idleActionBlend > 0.02)
+        let swatSide: CGFloat = physics.pawSwatSide
+        let swatLifting = (physics.idleAction == .pawSwat && physics.idleActionBlend > 0.02)
+        let leftLifting = (physics.idleAction == .lickingPaw && physics.idleActionBlend > 0.02) || (swatLifting && swatSide < 0)
+        let rightLifting = (swatLifting && swatSide > 0)
         if !leftLifting {
             drawIdleFrontLeg(
                 in: ctx,
@@ -727,14 +733,16 @@ final class CatRenderer {
                 showBorder: showBorder
             )
         }
-        drawIdleFrontLeg(
-            in: ctx,
-            top: CGPoint(x: idleTopX + chestParallax, y: idleTopY),
-            bottom: CGPoint(x: idleBotX + chestParallax * 0.4, y: 12 + dangleY),
-            isLeft: false,
-            skin: skin,
-            showBorder: showBorder
-        )
+        if !rightLifting {
+            drawIdleFrontLeg(
+                in: ctx,
+                top: CGPoint(x: idleTopX + chestParallax, y: idleTopY),
+                bottom: CGPoint(x: idleBotX + chestParallax * 0.4, y: 12 + dangleY),
+                isLeft: false,
+                skin: skin,
+                showBorder: showBorder
+            )
+        }
         ctx.restoreGState()
     }
 
@@ -1016,6 +1024,33 @@ final class CatRenderer {
 
             ctx.setFillColor(pawColor(skin).cgColor)
             ctx.fillEllipse(in: CGRect(x: footPos.x - 7.0, y: footPos.y - 5.5, width: 14, height: 11))
+
+        case .pawSwat:
+            // Smoothly lift the SAME front leg from its resting spot to swat beside the cheek
+            let side: CGFloat = physics.pawSwatSide
+            let sy = physics.squashY
+            let shoulder = CGPoint(x: seatX + side * 18.0 + physics.headYaw * 3.5, y: seatY - 30.0 * sy)
+            let restBottom = CGPoint(x: seatX + side * 16.0 + physics.headYaw * 1.4, y: seatY + 12.0 * sy)
+            let swingX = sin(physics.idleActionPhase * 22.0) * 7.0 * blend
+            let swingY = cos(physics.idleActionPhase * 22.0) * 4.5 * blend
+            let target = CGPoint(x: headCenter.x + side * 44.0 + swingX, y: headCenter.y + 14.0 + swingY)
+            let pawPos = CGPoint(x: lerp(restBottom.x, target.x, blend), y: lerp(restBottom.y, target.y, blend))
+
+            ctx.setStrokeColor(skin.palette.outline)
+            ctx.setLineWidth(13.0)
+            ctx.setLineCap(.round)
+            ctx.move(to: shoulder)
+            ctx.addQuadCurve(to: pawPos, control: CGPoint(x: shoulder.x + side * 14.0 * blend, y: (shoulder.y + pawPos.y) * 0.5))
+            ctx.strokePath()
+
+            ctx.setStrokeColor(pawColor(skin).cgColor)
+            ctx.setLineWidth(10.5)
+            ctx.move(to: shoulder)
+            ctx.addQuadCurve(to: pawPos, control: CGPoint(x: shoulder.x + side * 14.0 * blend, y: (shoulder.y + pawPos.y) * 0.5))
+            ctx.strokePath()
+
+            ctx.setFillColor(pawColor(skin).cgColor)
+            ctx.fillEllipse(in: CGRect(x: pawPos.x - 7.5, y: pawPos.y - 6.0, width: 15, height: 12))
 
         case .none:
             break

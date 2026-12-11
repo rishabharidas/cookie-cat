@@ -19,7 +19,15 @@ if CommandLine.arguments.contains("--render-preview") {
             p.headYaw = -0.20; p.headPitch = 0.05; p.eyeLookX = -0.2
         }),
         ("british_blue", .britishBlue, { p in
-            p.headYaw = 0.15; p.headPitch = 0.05; p.eyeLookX = 0.15
+            p.headYaw = -0.95; p.headPitch = -0.95; p.eyeLookX = -0.8; p.eyeLookY = -0.8
+        }),
+        ("british_blue_sleep", .britishBlue, { p in
+            p.sleepLevel = 1.0
+            p.squashY = 0.68
+            p.headBobY = 47.5
+            p.headYaw = -0.15
+            p.headTilt = -0.16
+            p.headPitch = 0.22
         }),
         ("look_left", .black, { p in
             p.headYaw = -0.80; p.headPitch = -0.50; p.eyeLookX = -0.6; p.eyeLookY = -0.5; p.musicLevel = 1.0
@@ -44,6 +52,14 @@ if CommandLine.arguments.contains("--render-preview") {
         ("yawning", .black, { p in
             p.yawnLevel = 1.0
             p.headPitch = -0.25
+        }),
+        ("paw_swat", .black, { p in
+            p.huntingLevel = 1.0
+            p.headYaw = 0.28
+            p.idleAction = .pawSwat
+            p.pawSwatSide = 1.0
+            p.idleActionBlend = 1.0
+            p.idleActionPhase = 0.2
         }),
         ("sleeping", .black, { p in
             p.sleepLevel = 1.0

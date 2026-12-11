@@ -26,6 +26,7 @@ enum IdleAction {
     case none
     case lickingPaw
     case scratching
+    case pawSwat
 }
 
 /// Drives 2.5D gaze tracking, hunting/boba eyes, blinking, petting, sleep, idle grooming/scratching, and music vibe.
@@ -45,10 +46,12 @@ final class CatPhysics {
     var sleepLevel: CGFloat = 0
     var musicLevel: CGFloat = 0
 
-    // Natural cat idle actions (licking paw, scratching ear)
+    // Natural cat idle actions (licking paw, scratching ear, playful paw-swat)
     var idleAction: IdleAction = .none
     var idleActionBlend: CGFloat = 0
     var idleActionPhase: CGFloat = 0
+    var pawSwatSide: CGFloat = 1.0
+    private var pawSwatCooldown: CGFloat = 0
 
     // Continuous motion phases
     var breathPhase: CGFloat = 0
@@ -229,6 +232,8 @@ final class CatPhysics {
                 targetYaw += 0.24 * idleActionBlend
                 targetPitch += 0.16 * idleActionBlend
                 targetTilt += (0.26 + sin(idleActionPhase * 18.0) * 0.05) * idleActionBlend
+            case .pawSwat:
+                targetTilt += sin(idleActionPhase * 22.0) * 0.08 * idleActionBlend
             case .none:
                 break
             }
@@ -267,19 +272,30 @@ final class CatPhysics {
         // Coupled directly to squashY; head settles cozily down into curled donut when sleeping
         headBobY = (1.0 - squashY) * 86.0 + sleepLevel * 20.0 - yawnLevel * 4.0
 
-        // 3.5 Natural cat idle actions (scratching ear / licking paw)
-        if huntingLevel > 0.35 || sleepLevel > 0.4 || pettingLevel > 0.3 {
+        // 3.5 Natural cat idle actions (scratching ear / licking paw) & playful hunting paw-swat
+        pawSwatCooldown = max(0, pawSwatCooldown - dt)
+        if huntingLevel > 0.35 && onHead && sleepLevel < 0.2 && pettingLevel < 0.3 && !isDragging && idleAction == .none && pawSwatCooldown <= 0 {
+            idleAction = .pawSwat
+            pawSwatSide = headYaw >= 0 ? 1.0 : -1.0
+            idleActionRemaining = 0.85
+            idleActionPhase = 0
+            pawSwatCooldown = 4.0
+        }
+
+        if (huntingLevel > 0.35 && idleAction != .pawSwat) || sleepLevel > 0.4 || pettingLevel > 0.3 {
             idleActionRemaining = 0
         }
         if idleActionRemaining > 0 {
             idleActionRemaining -= dt
             idleActionPhase += dt
-            idleActionBlend = lerp(idleActionBlend, 1.0, dt * 7.5)
+            idleActionBlend = lerp(idleActionBlend, 1.0, dt * (idleAction == .pawSwat ? 14.0 : 7.5))
             if idleActionRemaining <= 0 {
-                nextIdleActionTimer = CGFloat.random(in: 9.0...17.0)
+                if idleAction != .pawSwat {
+                    nextIdleActionTimer = CGFloat.random(in: 9.0...17.0)
+                }
             }
         } else {
-            idleActionBlend = lerp(idleActionBlend, 0.0, dt * 6.5)
+            idleActionBlend = lerp(idleActionBlend, 0.0, dt * (idleAction == .pawSwat ? 10.0 : 6.5))
             if idleActionBlend < 0.02 {
                 idleAction = .none
                 idleActionPhase = 0
